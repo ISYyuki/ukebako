@@ -15,15 +15,27 @@
   main { max-width: 480px; margin: 0 auto; padding: 16px; }
   h1 { font-size: 20px; margin: 0 0 12px; }
   /* 16px以上にすると、iPhoneで入力時に画面が拡大されない */
-  #input { width: 100%; font-size: 16px; padding: 12px; border: 1px solid #bbb; border-radius: 8px; }
+  #input, textarea, select { font-size: 16px; }
+  #input { width: 100%; padding: 12px; border: 1px solid #bbb; border-radius: 8px; }
   #error { color: #b00020; }
-  ul { list-style: none; margin: 16px 0 0; padding: 0; }
-  li { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 8px; margin-bottom: 8px; padding: 0 4px 0 12px; }
-  label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 0; overflow-wrap: anywhere; }
-  input[type="checkbox"] { width: 22px; height: 22px; flex: none; }
-  li.done span { color: #888; text-decoration: line-through; }
-  button { flex: none; min-width: 48px; min-height: 44px; border: 0; background: none; color: #b00020; font-size: 14px; }
+  #filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  #filters button { min-height: 36px; padding: 0 12px; border: 1px solid #bbb; border-radius: 18px; background: #fff; color: #222; }
+  #filters button[aria-pressed="true"] { background: #2f5d50; border-color: #2f5d50; color: #fff; }
+  ul { list-style: none; margin: 12px 0 0; padding: 0; }
+  li { background: #fff; border-radius: 8px; margin-bottom: 8px; padding: 0 4px 8px 12px; }
+  .row { display: flex; align-items: center; gap: 4px; }
+  .check { flex: none; display: flex; align-items: center; min-width: 34px; min-height: 44px; }
+  input[type="checkbox"] { width: 22px; height: 22px; margin: 0; }
+  button { flex: none; min-width: 48px; min-height: 44px; border: 0; background: none; color: #2f5d50; font-size: 14px; }
+  .text { flex: 1; min-width: 0; text-align: left; color: #222; font-size: 16px; padding: 10px 0; overflow-wrap: anywhere; }
+  li.done .text { color: #888; text-decoration: line-through; }
+  .delete { color: #b00020; }
+  select { margin-left: 34px; min-height: 36px; border: 1px solid #ccc; border-radius: 8px; background: #fff; color: #222; }
   #empty { color: #777; }
+  details { margin-top: 24px; }
+  summary { min-height: 44px; line-height: 44px; }
+  details button { border: 1px solid #bbb; border-radius: 8px; background: #fff; padding: 0 12px; }
+  textarea { width: 100%; height: 96px; margin: 8px 0; padding: 8px; border: 1px solid #bbb; border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -33,16 +45,31 @@
     <input id="input" type="text" placeholder="頭の中のことを1行…" autocomplete="off" enterkeyhint="done" aria-label="追加する内容">
   </form>
   <p id="error" role="alert" hidden></p>
+  <div id="filters" role="group" aria-label="表示する分類"></div>
   <ul id="list"></ul>
-  <p id="empty" hidden>まだ何もありません。</p>
+  <p id="empty" hidden></p>
+
+  <details>
+    <summary>バックアップ</summary>
+    <button type="button" id="export">全メモをコピー</button>
+    <textarea id="backup" aria-label="バックアップの文字" placeholder="戻すときは、控えた文字をここに貼り付け"></textarea>
+    <button type="button" id="import">貼り付けた内容を戻す</button>
+    <p id="status" role="status"></p>
+  </details>
 </main>
 <script>
   const KEY = "moyamoya.items";
+  const CATEGORIES = ["やること", "気になる", "あとで"];
+  const UNSORTED = "未仕分け";
   const form = document.getElementById("form");
   const input = document.getElementById("input");
+  const filters = document.getElementById("filters");
   const list = document.getElementById("list");
   const empty = document.getElementById("empty");
   const error = document.getElementById("error");
+  const backup = document.getElementById("backup");
+  const status = document.getElementById("status");
+  let filter = "すべて";
 
   // 読み込めないときは null を返す（壊れたデータを空の一覧で上書きしないため）
   function load() {
@@ -53,6 +80,9 @@
       return null;
     }
   }
+
+  // 分類がないメモ（以前の版で追加したものを含む）は未仕分け
+  const categoryOf = item => CATEGORIES.includes(item.category) ? item.category : UNSORTED;
 
   function showError(message) {
     error.textContent = message;
@@ -78,43 +108,112 @@
     return true;
   }
 
+  const change = (id, values) => update(items => items.map(i => i.id === id ? { ...i, ...values } : i));
+
+  function createButton(text, className, onClick) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = text;
+    button.className = className;
+    button.addEventListener("click", onClick);
+    return button;
+  }
+
   function render() {
     const items = load();
     if (!items) {
       showError("保存データを読み込めません。");
       return;
     }
-    list.replaceChildren(...items.map(createRow));
-    empty.hidden = items.length > 0;
+    filters.replaceChildren(...["すべて", UNSORTED, ...CATEGORIES].map(name => {
+      const count = name === "すべて" ? items.length : items.filter(i => categoryOf(i) === name).length;
+      const button = createButton(`${name} ${count}`, "", () => { filter = name; render(); });
+      button.setAttribute("aria-pressed", String(filter === name));
+      return button;
+    }));
+    const shown = items.filter(i => filter === "すべて" || categoryOf(i) === filter);
+    list.replaceChildren(...shown.map(createRow));
+    empty.textContent = items.length ? "この分類には何もありません。" : "まだ何もありません。";
+    empty.hidden = shown.length > 0;
   }
 
   function createRow(item) {
     const li = document.createElement("li");
     li.className = item.done ? "done" : "";
 
-    const label = document.createElement("label");
+    const check = document.createElement("label");
+    check.className = "check";
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.checked = item.done;
-    checkbox.addEventListener("change", () => {
-      update(items => items.map(i => i.id === item.id ? { ...i, done: checkbox.checked } : i));
-    });
-    const text = document.createElement("span");
-    text.textContent = item.text;
-    label.append(checkbox, text);
+    checkbox.setAttribute("aria-label", `完了: ${item.text}`);
+    checkbox.addEventListener("change", () => change(item.id, { done: checkbox.checked }));
+    check.append(checkbox);
 
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = "削除";
-    button.addEventListener("click", () => {
+    // 文をタップすると編集
+    const text = createButton(item.text, "text", () => {
+      const next = prompt("メモを直す", item.text);
+      if (next && next.trim()) change(item.id, { text: next.trim() });
+    });
+
+    const remove = createButton("削除", "delete", () => {
       if (confirm(`「${item.text}」を削除しますか？`)) {
         update(items => items.filter(i => i.id !== item.id));
       }
     });
 
-    li.append(label, button);
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", `分類: ${item.text}`);
+    select.append(...[UNSORTED, ...CATEGORIES].map(name => new Option(name)));
+    select.value = categoryOf(item);
+    select.addEventListener("change", () => change(item.id, { category: select.value }));
+
+    const row = document.createElement("div");
+    row.className = "row";
+    row.append(check, text, remove);
+    li.append(row, select);
     return li;
   }
+
+  document.getElementById("export").addEventListener("click", async () => {
+    const items = load();
+    if (!items) {
+      status.textContent = "保存データを読み込めません。";
+      return;
+    }
+    backup.value = JSON.stringify(items);
+    try {
+      await navigator.clipboard.writeText(backup.value);
+      status.textContent = `${items.length}件をコピーしました。メモアプリなどに貼り付けて保管してください。`;
+    } catch {
+      backup.select();
+      status.textContent = "自動でコピーできませんでした。上の欄の文字をすべて選んでコピーしてください。";
+    }
+  });
+
+  // 今あるメモは消さず、控えにしかないメモを追加する
+  document.getElementById("import").addEventListener("click", () => {
+    let saved;
+    try {
+      saved = JSON.parse(backup.value);
+    } catch {
+      saved = null;
+    }
+    const valid = Array.isArray(saved) && saved.every(i =>
+      i && typeof i.id === "string" && typeof i.text === "string" && typeof i.done === "boolean");
+    if (!valid) {
+      status.textContent = "読み取れません。控えた文字を、全部そのまま貼り付けてください。";
+      return;
+    }
+    let added = 0;
+    const ok = update(items => {
+      const ids = new Set(items.map(i => i.id));
+      const missing = saved.filter(i => !ids.has(i.id));
+      added = missing.length;
+      return [...items, ...missing];
+    });
+    status.textContent = ok ? `${added}件を戻しました。` : "戻せませんでした。";
+  });
 
   // 日本語変換を確定するEnterでは追加しない
   input.addEventListener("keydown", e => {
@@ -126,6 +225,8 @@
     const text = input.value.trim();
     if (!text) return;
     const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2), text, done: false };
+    // 追加したメモ（未仕分け）が隠れないようにする
+    if (filter !== "すべて" && filter !== UNSORTED) filter = "すべて";
     if (update(items => [item, ...items])) input.value = "";
   });
 
