@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>受け箱</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #f6f6f4; color: #222; }
+  main { max-width: 480px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  /* 16px以上にすると、iPhoneで入力時に画面が拡大されない */
+  #input { width: 100%; font-size: 16px; padding: 12px; border: 1px solid #bbb; border-radius: 8px; }
+  #error { color: #b00020; }
+  ul { list-style: none; margin: 16px 0 0; padding: 0; }
+  li { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 8px; margin-bottom: 8px; padding: 0 4px 0 12px; }
+  label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 0; overflow-wrap: anywhere; }
+  input[type="checkbox"] { width: 22px; height: 22px; flex: none; }
+  li.done span { color: #888; text-decoration: line-through; }
+  button { flex: none; min-width: 48px; min-height: 44px; border: 0; background: none; color: #b00020; font-size: 14px; }
+  #empty { color: #777; }
+</style>
+</head>
+<body>
+<main>
+  <h1>受け箱</h1>
+  <form id="form">
+    <input id="input" type="text" placeholder="頭の中のことを1行…" autocomplete="off" enterkeyhint="done" aria-label="追加する内容">
+  </form>
+  <p id="error" role="alert" hidden></p>
+  <ul id="list"></ul>
+  <p id="empty" hidden>まだ何もありません。</p>
+</main>
+<script>
+  const KEY = "moyamoya.items";
+  const form = document.getElementById("form");
+  const input = document.getElementById("input");
+  const list = document.getElementById("list");
+  const empty = document.getElementById("empty");
+  const error = document.getElementById("error");
+
+  // 読み込めないときは null を返す（壊れたデータを空の一覧で上書きしないため）
+  function load() {
+    try {
+      const items = JSON.parse(localStorage.getItem(KEY) || "[]");
+      return Array.isArray(items) ? items : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function showError(message) {
+    error.textContent = message;
+    error.hidden = !message;
+  }
+
+  // 保存データを読み、変更を加えて書き戻す。成功したら true
+  function update(change) {
+    const items = load();
+    if (!items) {
+      showError("保存データを読み込めないため、変更できません。");
+      return false;
+    }
+    try {
+      localStorage.setItem(KEY, JSON.stringify(change(items)));
+    } catch {
+      showError("保存できませんでした。ブラウザの設定や空き容量を確認してください。");
+      render();
+      return false;
+    }
+    showError("");
+    render();
+    return true;
+  }
+
+  function render() {
+    const items = load();
+    if (!items) {
+      showError("保存データを読み込めません。");
+      return;
+    }
+    list.replaceChildren(...items.map(createRow));
+    empty.hidden = items.length > 0;
+  }
+
+  function createRow(item) {
+    const li = document.createElement("li");
+    li.className = item.done ? "done" : "";
+
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = item.done;
+    checkbox.addEventListener("change", () => {
+      update(items => items.map(i => i.id === item.id ? { ...i, done: checkbox.checked } : i));
+    });
+    const text = document.createElement("span");
+    text.textContent = item.text;
+    label.append(checkbox, text);
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "削除";
+    button.addEventListener("click", () => {
+      if (confirm(`「${item.text}」を削除しますか？`)) {
+        update(items => items.filter(i => i.id !== item.id));
+      }
+    });
+
+    li.append(label, button);
+    return li;
+  }
+
+  // 日本語変換を確定するEnterでは追加しない
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter" && (e.isComposing || e.keyCode === 229)) e.preventDefault();
+  });
+
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2), text, done: false };
+    if (update(items => [item, ...items])) input.value = "";
+  });
+
+  // 別のタブで変更されたら表示を合わせる
+  window.addEventListener("storage", render);
+
+  render();
+</script>
+</body>
+</html>
