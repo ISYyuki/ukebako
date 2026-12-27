@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>受け箱</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="受け箱">
+<meta name="theme-color" content="#f6f6f4">
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, sans-serif; background: #f6f6f4; color: #222; }
@@ -128,6 +133,11 @@
   window.addEventListener("storage", render);
 
   render();
+
+  // 電波がなくても開けるようにする（https か localhost でのみ動く）
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("sw.js").catch(e => console.warn("オフライン対応を登録できません", e));
+  }
 </script>
 </body>
 </html>
