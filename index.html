@@ -8,34 +8,48 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="受け箱">
-<meta name="theme-color" content="#f6f6f4">
+<meta name="theme-color" content="#d9caa2">
 <style>
+  :root { --desk: #d9caa2; --paper: #f4eeda; --ink: #24211a; --rule: #7b8fa6; --red: #a3271c; --blue: #1f4670; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, sans-serif; background: #f6f6f4; color: #222; }
-  main { max-width: 480px; margin: 0 auto; padding: 16px; }
-  h1 { font-size: 20px; margin: 0 0 12px; }
+  body { margin: 0; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; background: var(--desk); color: var(--ink); }
+  main { max-width: 480px; margin: 0 auto; padding: 16px 12px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 14px; padding-bottom: 6px; text-align: center; letter-spacing: .6em; text-indent: .6em; border-bottom: 4px double var(--ink); }
+  button, input, textarea { font-family: inherit; color: var(--ink); border-radius: 0; }
   /* 16px以上にすると、iPhoneで入力時に画面が拡大されない */
-  #input, textarea, select { font-size: 16px; }
-  #input { width: 100%; padding: 12px; border: 1px solid #bbb; border-radius: 8px; }
-  #error { color: #b00020; }
-  #filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-  #filters button { min-height: 36px; padding: 0 12px; border: 1px solid #bbb; border-radius: 18px; background: #fff; color: #222; }
-  #filters button[aria-pressed="true"] { background: #2f5d50; border-color: #2f5d50; color: #fff; }
+  #input, textarea { font-size: 16px; background: var(--paper); border: 1.5px solid var(--ink); }
+  #input { width: 100%; padding: 12px; -webkit-appearance: none; }
+  #error { color: var(--red); }
+  button { flex: none; min-width: 44px; min-height: 44px; border: 0; background: none; padding: 0; font-size: 13px; cursor: pointer; }
+  .segments { display: flex; border: 1.5px solid var(--ink); }
+  .segments button { flex: 1; min-width: 0; white-space: nowrap; }
+  .segments button + button { border-left: 1px solid var(--ink); }
+  .segments button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .picks { display: flex; gap: 10px; padding-left: 38px; }
+  .picks button { min-width: 40px; width: 40px; min-height: 36px; border: 1.5px solid var(--ink); font-size: 15px; }
+  .picks button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  #filters { margin-top: 12px; }
+  #filters button { min-height: 48px; white-space: pre-line; line-height: 1.3; }
   ul { list-style: none; margin: 12px 0 0; padding: 0; }
-  li { background: #fff; border-radius: 8px; margin-bottom: 8px; padding: 0 4px 8px 12px; }
-  .row { display: flex; align-items: center; gap: 4px; }
+  li { background: var(--paper); border-top: 3px solid var(--red); border-bottom: 1px solid var(--rule); margin-bottom: 10px; padding: 4px 8px 8px; }
+  .row { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--rule); margin-bottom: 8px; min-height: 56px; }
   .check { flex: none; display: flex; align-items: center; min-width: 34px; min-height: 44px; }
-  input[type="checkbox"] { width: 22px; height: 22px; margin: 0; }
-  button { flex: none; min-width: 48px; min-height: 44px; border: 0; background: none; color: #2f5d50; font-size: 14px; }
-  .text { flex: 1; min-width: 0; text-align: left; color: #222; font-size: 16px; padding: 10px 0; overflow-wrap: anywhere; }
-  li.done .text { color: #888; text-decoration: line-through; }
-  .delete { color: #b00020; }
-  select { margin-left: 34px; min-height: 36px; border: 1px solid #ccc; border-radius: 8px; background: #fff; color: #222; }
-  #empty { color: #777; }
-  details { margin-top: 24px; }
+  input[type="checkbox"] { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--ink); background: transparent; display: grid; place-content: center; }
+  input[type="checkbox"]:checked::after { content: "✓"; color: var(--red); font-size: 24px; line-height: 1; }
+  .text { flex: 1; min-width: 0; text-align: left; font-size: 17px; padding: 10px 0; overflow-wrap: anywhere; }
+  li.done .text { color: #6b6455; text-decoration: line-through; }
+  .stamp { flex: none; width: 36px; height: 36px; border: 2px solid var(--red); border-radius: 50%; color: var(--red); display: grid; place-content: center; font-size: 17px; transform: rotate(-9deg); }
+  .stamp.blue { border-color: var(--blue); color: var(--blue); }
+  .stamp.none { visibility: hidden; }
+  .stamp.press { animation: press .25s ease-out; }
+  @keyframes press { from { transform: scale(1.8) rotate(-9deg); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .stamp.press { animation: none; } }
+  .delete { color: var(--red); }
+  #empty { text-align: center; }
+  details { margin-top: 24px; border-top: 1px solid var(--ink); }
   summary { min-height: 44px; line-height: 44px; }
-  details button { border: 1px solid #bbb; border-radius: 8px; background: #fff; padding: 0 12px; }
-  textarea { width: 100%; height: 96px; margin: 8px 0; padding: 8px; border: 1px solid #bbb; border-radius: 8px; }
+  details button { border: 1.5px solid var(--ink); background: var(--paper); padding: 0 12px; }
+  textarea { width: 100%; height: 96px; margin: 8px 0; padding: 8px; }
 </style>
 </head>
 <body>
@@ -45,7 +59,7 @@
     <input id="input" type="text" placeholder="頭の中のことを1行…" autocomplete="off" enterkeyhint="done" aria-label="追加する内容">
   </form>
   <p id="error" role="alert" hidden></p>
-  <div id="filters" role="group" aria-label="表示する分類"></div>
+  <div id="filters" class="segments" role="group" aria-label="表示する分類"></div>
   <ul id="list"></ul>
   <p id="empty" hidden></p>
 
@@ -70,6 +84,8 @@
   const backup = document.getElementById("backup");
   const status = document.getElementById("status");
   let filter = "すべて";
+  const STAMPS = { "やること": ["や", ""], "気になる": ["気", "blue"], "あとで": ["あ", "blue"] };
+  let stampedId = null; // 分類を変えた直後のメモだけ、ハンコの動きを付ける
 
   // 読み込めないときは null を返す（壊れたデータを空の一覧で上書きしないため）
   function load() {
@@ -127,7 +143,7 @@
     }
     filters.replaceChildren(...["すべて", UNSORTED, ...CATEGORIES].map(name => {
       const count = name === "すべて" ? items.length : items.filter(i => categoryOf(i) === name).length;
-      const button = createButton(`${name} ${count}`, "", () => { filter = name; render(); });
+      const button = createButton(`${name}\n${count}`, "", () => { filter = name; render(); });
       button.setAttribute("aria-pressed", String(filter === name));
       return button;
     }));
@@ -162,16 +178,34 @@
       }
     });
 
-    const select = document.createElement("select");
-    select.setAttribute("aria-label", `分類: ${item.text}`);
-    select.append(...[UNSORTED, ...CATEGORIES].map(name => new Option(name)));
-    select.value = categoryOf(item);
-    select.addEventListener("change", () => change(item.id, { category: select.value }));
+    const category = categoryOf(item);
+    const stamp = document.createElement("span");
+    const [mark, color] = STAMPS[category] || ["", "none"];
+    stamp.className = `stamp ${color}${item.id === stampedId ? " press" : ""}`;
+    stamp.textContent = mark;
+    stamp.setAttribute("aria-hidden", "true");
+
+    // 分類は4つのボタンを直接押して変える
+    const buttons = document.createElement("div");
+    buttons.className = "picks";
+    buttons.setAttribute("role", "group");
+    buttons.setAttribute("aria-label", `分類: ${item.text}`);
+    buttons.append(...[UNSORTED, ...CATEGORIES].map(name => {
+      const button = createButton(name[0], "", () => {
+        if (name === category) return;
+        stampedId = item.id;
+        change(item.id, { category: name });
+        stampedId = null;
+      });
+      button.setAttribute("aria-label", name);
+      button.setAttribute("aria-pressed", String(name === category));
+      return button;
+    }));
 
     const row = document.createElement("div");
     row.className = "row";
-    row.append(check, text, remove);
-    li.append(row, select);
+    row.append(check, text, stamp, remove);
+    li.append(row, buttons);
     return li;
   }
 
