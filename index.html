@@ -28,6 +28,10 @@
   .picks { display: flex; gap: 10px; padding-left: 38px; }
   .picks button { min-width: 40px; width: 40px; min-height: 36px; border: 1.5px solid var(--ink); font-size: 15px; }
   .picks button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .picks .shime { margin-left: auto; border-color: var(--red); color: var(--red); }
+  .handoff { margin: 8px 0 0; font-size: 14px; }
+  .handoff a { display: inline-block; min-height: 44px; line-height: 44px; color: var(--blue); }
+  .handoff input { width: 100%; font-size: 16px; padding: 8px; border: 1px solid var(--ink); background: var(--paper); }
   #filters { margin-top: 12px; }
   #filters button { min-height: 48px; white-space: pre-line; line-height: 1.3; }
   ul { list-style: none; margin: 12px 0 0; padding: 0; }
@@ -86,6 +90,8 @@
   let filter = "すべて";
   const STAMPS = { "やること": ["や", ""], "気になる": ["気", "blue"], "あとで": ["あ", "blue"] };
   let stampedId = null; // 分類を変えた直後のメモだけ、ハンコの動きを付ける
+  const SHIMEKIRI_URL = "https://claude.ai/artifact/MQQpEiqUa6A9AZZo7QNw5H";
+  let handoff = null; // 「締」を押したメモと、コピーできたかどうか
 
   // 読み込めないときは null を返す（壊れたデータを空の一覧で上書きしないため）
   function load() {
@@ -205,7 +211,46 @@
     const row = document.createElement("div");
     row.className = "row";
     row.append(check, text, stamp, remove);
+
+    // しめきり手帳へ移す：文をコピーして、開くためのリンクを出す
+    const shime = createButton("締", "shime", async () => {
+      let copied = true;
+      try {
+        await navigator.clipboard.writeText(item.text);
+      } catch {
+        copied = false;
+      }
+      handoff = { id: item.id, copied };
+      render();
+    });
+    shime.setAttribute("aria-label", "しめきり手帳へ移す");
+    buttons.append(shime);
     li.append(row, buttons);
+
+    if (handoff && handoff.id === item.id) {
+      const note = document.createElement("div");
+      note.className = "handoff";
+      note.setAttribute("role", "status");
+      const message = document.createElement("div");
+      const link = document.createElement("a");
+      link.href = SHIMEKIRI_URL;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = "しめきり手帳を開く →";
+      if (handoff.copied) {
+        message.textContent = "コピーしました。開いた先の入力欄に貼り付けてください。";
+        note.append(message, link);
+      } else {
+        message.textContent = "自動でコピーできませんでした。下の文をコピーしてください。";
+        const field = document.createElement("input");
+        field.readOnly = true;
+        field.value = item.text;
+        field.setAttribute("aria-label", "コピーする文");
+        field.addEventListener("focus", () => field.select());
+        note.append(message, field, link);
+      }
+      li.append(note);
+    }
     return li;
   }
 
